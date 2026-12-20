@@ -13,19 +13,19 @@
   <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-8">
       <h1 class="text-2xl font-bold text-center text-indigo-700 mb-1">Expense Tracker</h1>
-      <p id="authSubtitle" class="text-sm text-center text-slate-500 mb-6">Log in with your ID &amp; Password to access your data</p>
+      <p id="authSubtitle" class="text-sm text-center text-slate-500 mb-6">Log in to sync your expenses across all devices</p>
 
       <div id="authError" class="hidden bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-3 mb-4"></div>
 
       <form id="authForm" class="space-y-4">
         <div>
-          <label class="block text-sm font-medium mb-1">Login ID (Username)</label>
-          <input id="authUser" type="text" required placeholder="e.g. naitik123"
+          <label class="block text-sm font-medium mb-1">Email Address</label>
+          <input id="authEmail" type="email" required placeholder="e.g. name@gmail.com"
             class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <div>
           <label class="block text-sm font-medium mb-1">Password</label>
-          <input id="authPass" type="password" required placeholder="Enter password"
+          <input id="authPass" type="password" required minlength="6" placeholder="Minimum 6 characters"
             class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <button id="authSubmitBtn" type="submit"
@@ -41,7 +41,7 @@
         </button>
       </div>
       <p class="text-xs text-center text-slate-400 mt-4">
-        Note: Accounts are saved in this browser. Use <b>Backup</b> inside the app to save a copy for other devices.
+        Synced securely with Firebase Cloud across your computers &amp; phone.
       </p>
     </div>
   </div>
@@ -56,7 +56,7 @@
       </div>
       <div class="flex flex-wrap gap-2">
         <button id="exportBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-3 py-2 rounded-lg">
-          Backup Data
+          Backup JSON
         </button>
         <label class="bg-sky-600 hover:bg-sky-700 text-white text-sm px-3 py-2 rounded-lg cursor-pointer">
           Restore Backup
@@ -67,6 +67,9 @@
         </button>
       </div>
     </div>
+
+    <!-- Status Banner -->
+    <div id="syncStatus" class="hidden text-sm rounded-xl px-4 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200"></div>
 
     <!-- Summary Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -127,7 +130,7 @@
             <input id="expNote" type="text" placeholder="e.g. Electricity bill"
               class="w-full border rounded-lg px-3 py-2 text-sm" />
           </div>
-          <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 rounded-lg text-sm">
+          <button id="saveExpBtn" type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 rounded-lg text-sm">
             Save Expense
           </button>
         </form>
@@ -155,7 +158,7 @@
     <div class="bg-white rounded-2xl shadow p-5">
       <div class="flex justify-between items-center mb-3">
         <h2 class="text-lg font-semibold">Expense History</h2>
-        <button id="clearAllBtn" class="text-xs text-red-600 hover:underline">Clear My Data</button>
+        <button id="clearAllBtn" class="text-xs text-red-600 hover:underline">Clear All My Data</button>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-sm text-left border-collapse">
@@ -174,11 +177,39 @@
     </div>
   </div>
 
-  <script>
-    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const USERS_KEY = "expense_app_users_v1";
-    const SESSION_KEY = "expense_app_session_v1";
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      getDocs,
+      deleteDoc,
+      doc
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
+    const firebaseConfig = {
+      apiKey: "AIzaSyBbBQ66fkcZn5pp5CPFCIVxD3eNpPkjQ0s",
+      authDomain: "home-expenses-29144.firebaseapp.com",
+      projectId: "home-expenses-29144",
+      storageBucket: "home-expenses-29144.firebasestorage.app",
+      messagingSenderId: "1024757934706",
+      appId: "1:1024757934706:web:a1441346d719a0e24730eb",
+      measurementId: "G-BZF8S60KFV"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     let isSignUp = false;
     let currentUser = null;
     let expenses = [];
@@ -194,25 +225,11 @@
     });
     expMonth.value = new Date().getMonth();
 
-    function getUsers() {
-      return JSON.parse(localStorage.getItem(USERS_KEY) || "{}");
-    }
-
-    function saveUsers(users) {
-      localStorage.setItem(USERS_KEY, JSON.stringify(users));
-    }
-
-    function userStorageKey(username) {
-      return "expense_data_" + username.toLowerCase();
-    }
-
-    function loadUserExpenses(username) {
-      expenses = JSON.parse(localStorage.getItem(userStorageKey(username)) || "[]");
-    }
-
-    function saveUserExpenses() {
-      if (!currentUser) return;
-      localStorage.setItem(userStorageKey(currentUser), JSON.stringify(expenses));
+    function showStatus(msg) {
+      const el = document.getElementById("syncStatus");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 3000);
     }
 
     function showError(msg) {
@@ -225,116 +242,152 @@
       document.getElementById("authError").classList.add("hidden");
     }
 
-    function toggleAuthMode() {
+    document.getElementById("authToggleBtn").addEventListener("click", () => {
       isSignUp = !isSignUp;
       clearError();
       document.getElementById("authSubmitBtn").textContent = isSignUp ? "Create Account" : "Log In";
       document.getElementById("authToggleText").textContent = isSignUp ? "Already have an account?" : "New here?";
       document.getElementById("authToggleBtn").textContent = isSignUp ? "Log In" : "Create Account";
       document.getElementById("authSubtitle").textContent = isSignUp
-        ? "Choose a Login ID & Password to protect your expenses"
-        : "Log in with your ID & Password to access your data";
-    }
+        ? "Create an account to sync expenses across all devices"
+        : "Log in to sync your expenses across all devices";
+    });
 
-    document.getElementById("authToggleBtn").addEventListener("click", toggleAuthMode);
-
-    document.getElementById("authForm").addEventListener("submit", (e) => {
+    document.getElementById("authForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       clearError();
-      const username = document.getElementById("authUser").value.trim();
+      const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPass").value;
-      if (!username || !password) return showError("Please enter both Login ID and Password.");
+      const btn = document.getElementById("authSubmitBtn");
+      btn.disabled = true;
 
-      const users = getUsers();
-      const key = username.toLowerCase();
-
-      if (isSignUp) {
-        if (users[key]) return showError("That Login ID already exists. Please log in instead.");
-        users[key] = { displayName: username, passwordHash: btoa(password) };
-        saveUsers(users);
-        loginAs(username);
-      } else {
-        if (!users[key]) return showError("Account not found. Click 'Create Account' first.");
-        if (users[key].passwordHash !== btoa(password)) return showError("Incorrect password.");
-        loginAs(users[key].displayName);
+      try {
+        if (isSignUp) {
+          await createUserWithEmailAndPassword(auth, email, password);
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+        }
+        document.getElementById("authForm").reset();
+      } catch (err) {
+        showError(err.message.replace("Firebase: ", ""));
+      } finally {
+        btn.disabled = false;
       }
     });
 
-    function loginAs(username) {
-      currentUser = username;
-      localStorage.setItem(SESSION_KEY, username);
-      loadUserExpenses(username);
-      document.getElementById("currentUserLabel").textContent = username;
-      document.getElementById("authScreen").classList.add("hidden");
-      document.getElementById("appScreen").classList.remove("hidden");
-      document.getElementById("authForm").reset();
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+    });
+
+    function userExpensesRef(uid) {
+      return collection(db, "users", uid, "expenses");
+    }
+
+    async function loadExpensesFromCloud() {
+      if (!currentUser) return;
+      const snapshot = await getDocs(userExpensesRef(currentUser.uid));
+      expenses = snapshot.docs.map(d => ({ docId: d.id, ...d.data() }));
       renderAll();
     }
 
-    document.getElementById("logoutBtn").addEventListener("click", () => {
-      currentUser = null;
-      localStorage.removeItem(SESSION_KEY);
-      document.getElementById("appScreen").classList.add("hidden");
-      document.getElementById("authScreen").classList.remove("hidden");
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      if (user) {
+        document.getElementById("currentUserLabel").textContent = user.email;
+        document.getElementById("authScreen").classList.add("hidden");
+        document.getElementById("appScreen").classList.remove("hidden");
+        await loadExpensesFromCloud();
+      } else {
+        expenses = [];
+        document.getElementById("appScreen").classList.add("hidden");
+        document.getElementById("authScreen").classList.remove("hidden");
+      }
     });
 
-    document.getElementById("expenseForm").addEventListener("submit", (e) => {
+    document.getElementById("expenseForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!currentUser) return;
+
       const entry = {
-        id: Date.now(),
         month: parseInt(document.getElementById("expMonth").value, 10),
         year: parseInt(document.getElementById("expYear").value, 10) || 2026,
         category: document.getElementById("expCategory").value,
         amount: parseFloat(document.getElementById("expAmount").value),
-        note: document.getElementById("expNote").value.trim()
+        note: document.getElementById("expNote").value.trim(),
+        createdAt: Date.now()
       };
       if (isNaN(entry.amount) || entry.amount <= 0) return;
-      expenses.push(entry);
-      saveUserExpenses();
-      document.getElementById("expAmount").value = "";
-      document.getElementById("expNote").value = "";
-      renderAll();
-    });
 
-    function deleteExpense(id) {
-      expenses = expenses.filter(item => item.id !== id);
-      saveUserExpenses();
-      renderAll();
-    }
-
-    document.getElementById("clearAllBtn").addEventListener("click", () => {
-      if (confirm("Delete all expenses for " + currentUser + "?")) {
-        expenses = [];
-        saveUserExpenses();
+      const btn = document.getElementById("saveExpBtn");
+      btn.disabled = true;
+      try {
+        const docRef = await addDoc(userExpensesRef(currentUser.uid), entry);
+        expenses.push({ docId: docRef.id, ...entry });
+        document.getElementById("expAmount").value = "";
+        document.getElementById("expNote").value = "";
         renderAll();
+        showStatus("Saved & synced to cloud!");
+      } catch (err) {
+        alert("Failed to save: " + err.message);
+      } finally {
+        btn.disabled = false;
       }
     });
 
-    // Export Backup
+    window.deleteExpense = async function(docId) {
+      if (!currentUser) return;
+      try {
+        await deleteDoc(doc(db, "users", currentUser.uid, "expenses", docId));
+        expenses = expenses.filter(item => item.docId !== docId);
+        renderAll();
+        showStatus("Entry deleted from cloud.");
+      } catch (err) {
+        alert("Could not delete: " + err.message);
+      }
+    };
+
+    document.getElementById("clearAllBtn").addEventListener("click", async () => {
+      if (!currentUser || !expenses.length) return;
+      if (!confirm("Delete ALL your expenses from the cloud?")) return;
+      for (const item of expenses) {
+        await deleteDoc(doc(db, "users", currentUser.uid, "expenses", item.docId));
+      }
+      expenses = [];
+      renderAll();
+      showStatus("All cloud expenses cleared.");
+    });
+
     document.getElementById("exportBtn").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify({ user: currentUser, expenses }, null, 2)], { type: "application/json" });
+      const clean = expenses.map(({ month, year, category, amount, note }) => ({ month, year, category, amount, note }));
+      const blob = new Blob([JSON.stringify({ user: currentUser.email, expenses: clean }, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = currentUser + "_expenses_backup.json";
+      a.download = "expenses_backup.json";
       a.click();
     });
 
-    // Import Backup
     document.getElementById("importInput").addEventListener("change", (e) => {
       const file = e.target.files[0];
-      if (!file) return;
+      if (!file || !currentUser) return;
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
           const data = JSON.parse(reader.result);
-          if (Array.isArray(data.expenses)) {
-            expenses = data.expenses;
-            saveUserExpenses();
-            renderAll();
-            alert("Backup restored successfully!");
-          } else {
-            alert("Invalid backup file.");
+          if (!Array.isArray(data.expenses)) return alert("Invalid backup file.");
+          for (const item of data.expenses) {
+            const entry = {
+              month: Number(item.month) || 0,
+              year: Number(item.year) || 2026,
+              category: item.category || "Other",
+              amount: Number(item.amount) || 0,
+              note: item.note || "",
+              createdAt: Date.now()
+            };
+            const docRef = await addDoc(userExpensesRef(currentUser.uid), entry);
+            expenses.push({ docId: docRef.id, ...entry });
           }
+          renderAll();
+          showStatus("Backup imported & synced to cloud!");
         } catch {
           alert("Could not read backup file.");
         }
@@ -378,14 +431,14 @@
       if (filtered.length === 0) {
         tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">No expenses yet for this year.</td></tr>`;
       } else {
-        tbody.innerHTML = [...filtered].reverse().map(e => `
+        tbody.innerHTML = [...filtered].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map(e => `
           <tr class="border-b hover:bg-slate-50">
             <td class="py-2 px-2">${MONTHS[e.month]} ${e.year}</td>
             <td class="py-2 px-2">${e.category}</td>
             <td class="py-2 px-2 text-slate-500">${e.note || "—"}</td>
             <td class="py-2 px-2 text-right font-medium">₹${e.amount.toLocaleString("en-IN")}</td>
             <td class="py-2 px-2 text-center">
-              <button onclick="deleteExpense(${e.id})" class="text-rose-600 hover:underline text-xs">Delete</button>
+              <button onclick="deleteExpense('${e.docId}')" class="text-rose-600 hover:underline text-xs">Delete</button>
             </td>
           </tr>
         `).join("");
@@ -435,12 +488,6 @@
           options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
         });
       }
-    }
-
-    // Auto-login if session exists
-    const savedSession = localStorage.getItem(SESSION_KEY);
-    if (savedSession) {
-      loginAs(savedSession);
     }
   </script>
 </body>
