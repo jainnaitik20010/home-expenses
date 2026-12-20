@@ -1,966 +1,447 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SpendFlow — Yearly Expense Tracker</title>
-    <!-- Tailwind CSS via CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Chart.js via CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- Google Font: Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'system-ui', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        /* Custom subtle scrollbar */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #f1f5f9;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monthly Expense Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+<body class="bg-slate-100 text-slate-800 min-h-screen">
 
-    <!-- Header / Navbar -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-200">
-                    <!-- Wallet/Chart SVG Icon -->
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
-                    </svg>
-                </div>
-                <div>
-                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">SpendFlow</h1>
-                    <p class="text-xs text-slate-500 hidden sm:block">Monthly Expense Tracker & Yearly Graph</p>
-                </div>
-            </div>
+  <!-- AUTH SCREEN (LOGIN / SIGN UP) -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-8">
+      <h1 class="text-2xl font-bold text-center text-indigo-700 mb-1">Expense Tracker</h1>
+      <p id="authSubtitle" class="text-sm text-center text-slate-500 mb-6">Log in with your ID &amp; Password to access your data</p>
 
-            <!-- Global Controls: Currency & Year Filter -->
-            <div class="flex items-center gap-2 sm:gap-3">
-                <!-- Currency Toggle -->
-                <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="group" aria-label="Currency selector">
-                    <button id="currINR" type="button" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all bg-white text-indigo-600 shadow-sm">₹ INR</button>
-                    <button id="currUSD" type="button" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900">$ USD</button>
-                </div>
+      <div id="authError" class="hidden bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-3 mb-4"></div>
 
-                <!-- View Year Selector -->
-                <select id="viewYearSelect" aria-label="Select Year to View" class="bg-white border border-slate-300 text-slate-800 text-sm font-medium rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer">
-                    <!-- Populated via JS -->
-                </select>
-            </div>
+      <form id="authForm" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium mb-1">Login ID (Username)</label>
+          <input id="authUser" type="text" required placeholder="e.g. naitik123"
+            class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
-    </header>
-
-    <!-- Main Container -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 w-full space-y-6">
-
-        <!-- Summary Dashboard Cards -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5" aria-label="Yearly Summary">
-            <!-- Total Yearly Expenses -->
-            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-start justify-between">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Yearly Expenses</p>
-                    <p id="statTotal" class="text-2xl font-bold text-slate-900 mt-1.5">₹0.00</p>
-                    <p id="statYearLabel" class="text-xs text-slate-400 mt-1">For year 2026</p>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                </div>
-            </div>
-
-            <!-- Average Monthly Expense -->
-            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-start justify-between">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Avg. Monthly Expense</p>
-                    <p id="statAverage" class="text-2xl font-bold text-slate-900 mt-1.5">₹0.00</p>
-                    <p id="statAvgSub" class="text-xs text-slate-400 mt-1">Across active months</p>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                    </svg>
-                </div>
-            </div>
-
-            <!-- Highest Spending Month -->
-            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-start justify-between">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Highest Spending Month</p>
-                    <p id="statHighestMonth" class="text-2xl font-bold text-slate-900 mt-1.5">—</p>
-                    <p id="statHighestAmount" class="text-xs text-rose-500 font-medium mt-1">No data yet</p>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
-                    </svg>
-                </div>
-            </div>
-
-            <!-- Number of Entries -->
-            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-start justify-between">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Number of Entries</p>
-                    <p id="statCount" class="text-2xl font-bold text-slate-900 mt-1.5">0</p>
-                    <p class="text-xs text-slate-400 mt-1">Recorded this year</p>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
-                    </svg>
-                </div>
-            </div>
-        </section>
-
-        <!-- Main Grid: Entry Form (Left) + Yearly Graph (Right) -->
-        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-            <!-- Monthly Expense Entry Form -->
-            <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 h-fit">
-                <div class="flex items-center justify-between mb-5">
-                    <h2 class="text-lg font-bold text-slate-900">Add Expense</h2>
-                    <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">Auto-saved</span>
-                </div>
-
-                <form id="expenseForm" class="space-y-4">
-                    <!-- Month & Year Row -->
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label for="monthInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Month</label>
-                            <select id="monthInput" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
-                                <option value="0">January</option>
-                                <option value="1">February</option>
-                                <option value="2">March</option>
-                                <option value="3">April</option>
-                                <option value="4">May</option>
-                                <option value="5">June</option>
-                                <option value="6">July</option>
-                                <option value="7">August</option>
-                                <option value="8">September</option>
-                                <option value="9">October</option>
-                                <option value="10">November</option>
-                                <option value="11" selected>December</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label for="yearInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Year</label>
-                            <input type="number" id="yearInput" min="2000" max="2100" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
-                        </div>
-                    </div>
-
-                    <!-- Category -->
-                    <div>
-                        <label for="categoryInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Category</label>
-                        <select id="categoryInput" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
-                            <option value="Housing">🏠 Housing</option>
-                            <option value="Food & Groceries">🛒 Food & Groceries</option>
-                            <option value="Transportation">🚗 Transportation</option>
-                            <option value="Utilities">💡 Utilities</option>
-                            <option value="Entertainment">🎬 Entertainment</option>
-                            <option value="Healthcare">🩺 Healthcare</option>
-                            <option value="Shopping">🛍️ Shopping</option>
-                            <option value="Other">📦 Other</option>
-                        </select>
-                    </div>
-
-                    <!-- Amount -->
-                    <div>
-                        <label for="amountInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Amount</label>
-                        <div class="relative">
-                            <span id="formCurrencySymbol" class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 font-semibold text-sm">₹</span>
-                            <input type="number" id="amountInput" step="0.01" min="0.01" placeholder="0.00" required class="w-full rounded-xl border border-slate-300 bg-slate-50 pl-8 pr-4 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
-                        </div>
-                    </div>
-
-                    <!-- Description -->
-                    <div>
-                        <label for="descriptionInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Description <span class="text-slate-400 font-normal">(Optional)</span></label>
-                        <input type="text" id="descriptionInput" placeholder="e.g., Monthly rent, Electricity bill..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
-                    </div>
-
-                    <!-- Submit Button -->
-                    <button type="submit" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-md shadow-indigo-200 transition-all flex items-center justify-center gap-2 cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                        </svg>
-                        Add Expense
-                    </button>
-                </form>
-
-                <!-- Quick Actions -->
-                <div class="mt-5 pt-5 border-t border-slate-100 flex flex-wrap gap-2">
-                    <button id="loadSampleBtn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer">
-                        Load Sample Data
-                    </button>
-                    <button id="clearAllBtn" type="button" class="py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition-colors cursor-pointer">
-                        Clear All
-                    </button>
-                </div>
-            </div>
-
-            <!-- Yearly Expense Graph Card -->
-            <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-                    <div>
-                        <h2 id="chartTitle" class="text-lg font-bold text-slate-900">Yearly Expense Overview (2026)</h2>
-                        <p id="chartSubtitle" class="text-xs text-slate-500 mt-0.5">Total spending grouped by month</p>
-                    </div>
-
-                    <!-- Chart Type Switcher -->
-                    <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-auto" role="group" aria-label="Chart type toggle">
-                        <button data-chart="bar" class="chart-toggle-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-white text-indigo-600 shadow-sm cursor-pointer">Bar</button>
-                        <button data-chart="line" class="chart-toggle-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900 cursor-pointer">Line</button>
-                        <button data-chart="doughnut" class="chart-toggle-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900 cursor-pointer">Categories</button>
-                    </div>
-                </div>
-
-                <!-- Responsive Chart Container -->
-                <div class="relative w-full h-72 sm:h-80 lg:h-96 flex-1 flex items-center justify-center">
-                    <canvas id="expenseChart"></canvas>
-                    <!-- Empty State Overlay for Chart -->
-                    <div id="chartEmptyState" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-white/90 rounded-xl text-center p-6">
-                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/>
-                            </svg>
-                        </div>
-                        <p class="text-sm font-semibold text-slate-700">No expenses for this year yet</p>
-                        <p class="text-xs text-slate-500 mt-1 mb-3">Add an entry on the left or load sample data to visualize your graph.</p>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Expense History Table -->
-        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h2 class="text-lg font-bold text-slate-900">Expense History</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Filter, review, or remove individual entries</p>
-                </div>
-
-                <!-- Filters -->
-                <div class="flex flex-wrap items-center gap-2.5">
-                    <select id="filterMonth" aria-label="Filter by Month" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        <option value="all">All Months</option>
-                        <option value="0">January</option>
-                        <option value="1">February</option>
-                        <option value="2">March</option>
-                        <option value="3">April</option>
-                        <option value="4">May</option>
-                        <option value="5">June</option>
-                        <option value="6">July</option>
-                        <option value="7">August</option>
-                        <option value="8">September</option>
-                        <option value="9">October</option>
-                        <option value="10">November</option>
-                        <option value="11">December</option>
-                    </select>
-
-                    <select id="filterCategory" aria-label="Filter by Category" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        <option value="all">All Categories</option>
-                        <option value="Housing">Housing</option>
-                        <option value="Food & Groceries">Food & Groceries</option>
-                        <option value="Transportation">Transportation</option>
-                        <option value="Utilities">Utilities</option>
-                        <option value="Entertainment">Entertainment</option>
-                        <option value="Healthcare">Healthcare</option>
-                        <option value="Shopping">Shopping</option>
-                        <option value="Other">Other</option>
-                    </select>
-                </div>
-            </div>
-
-            <!-- Responsive Table Wrapper -->
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                            <th class="py-3.5 px-6">Month</th>
-                            <th class="py-3.5 px-6">Category</th>
-                            <th class="py-3.5 px-6">Description</th>
-                            <th class="py-3.5 px-6 text-right">Amount</th>
-                            <th class="py-3.5 px-6 text-center">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody id="expenseTableBody" class="divide-y divide-slate-100 text-sm">
-                        <!-- Populated via JS -->
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- Empty State for Table -->
-            <div id="tableEmptyState" class="hidden py-12 px-4 text-center">
-                <p class="text-sm font-medium text-slate-600">No matching expense entries found.</p>
-                <p class="text-xs text-slate-400 mt-1">Try adjusting your filters or add a new expense above.</p>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- Custom Confirmation Modal (Replaces alert/confirm) -->
-    <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200">
-            <h3 class="text-lg font-bold text-slate-900">Clear all expenses?</h3>
-            <p class="text-sm text-slate-600 mt-2">This will permanently remove all recorded expense entries from your browser's local storage.</p>
-            <div class="mt-6 flex items-center justify-end gap-2.5">
-                <button id="cancelClearBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer">Cancel</button>
-                <button id="confirmClearBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer">Yes, Clear All</button>
-            </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Password</label>
+          <input id="authPass" type="password" required placeholder="Enter password"
+            class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
+        <button id="authSubmitBtn" type="submit"
+          class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg transition">
+          Log In
+        </button>
+      </form>
+
+      <div class="text-center mt-5 text-sm text-slate-600">
+        <span id="authToggleText">New here?</span>
+        <button id="authToggleBtn" type="button" class="text-indigo-600 font-semibold hover:underline ml-1">
+          Create Account
+        </button>
+      </div>
+      <p class="text-xs text-center text-slate-400 mt-4">
+        Note: Accounts are saved in this browser. Use <b>Backup</b> inside the app to save a copy for other devices.
+      </p>
+    </div>
+  </div>
+
+  <!-- MAIN DASHBOARD -->
+  <div id="appScreen" class="hidden max-w-6xl mx-auto p-4 md:p-6 space-y-6">
+    <!-- Top Bar -->
+    <div class="bg-white rounded-2xl shadow p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold text-indigo-700">Monthly Expense Tracker</h1>
+        <p class="text-sm text-slate-500">Logged in as: <span id="currentUserLabel" class="font-semibold text-slate-800"></span></p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="exportBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-3 py-2 rounded-lg">
+          Backup Data
+        </button>
+        <label class="bg-sky-600 hover:bg-sky-700 text-white text-sm px-3 py-2 rounded-lg cursor-pointer">
+          Restore Backup
+          <input id="importInput" type="file" accept=".json" class="hidden" />
+        </label>
+        <button id="logoutBtn" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-sm px-3 py-2 rounded-lg font-medium">
+          Log Out
+        </button>
+      </div>
     </div>
 
-    <!-- Footer -->
-    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-            <p>Data is stored locally in your browser using <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">localStorage</code>.</p>
-            <p>SpendFlow Expense Tracker &copy; 2026</p>
-        </div>
-    </footer>
-
-    <!-- Toast Notification Container -->
-    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
-        <div class="bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
-            <span id="toastMessage">Saved!</span>
-        </div>
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl shadow p-4">
+        <p class="text-xs text-slate-500 uppercase">Total Yearly Expense</p>
+        <p id="totalYearly" class="text-2xl font-bold text-indigo-700 mt-1">₹0</p>
+      </div>
+      <div class="bg-white rounded-xl shadow p-4">
+        <p class="text-xs text-slate-500 uppercase">Average Monthly</p>
+        <p id="avgMonthly" class="text-2xl font-bold text-emerald-700 mt-1">₹0</p>
+      </div>
+      <div class="bg-white rounded-xl shadow p-4">
+        <p class="text-xs text-slate-500 uppercase">Highest Month</p>
+        <p id="highestMonth" class="text-2xl font-bold text-rose-600 mt-1">—</p>
+      </div>
+      <div class="bg-white rounded-xl shadow p-4">
+        <p class="text-xs text-slate-500 uppercase">Total Entries</p>
+        <p id="totalEntries" class="text-2xl font-bold text-slate-700 mt-1">0</p>
+      </div>
     </div>
 
-    <script>
-        /**
-         * SpendFlow - Yearly Expense Tracker
-         * Manages state, localStorage persistence, summary calculations,
-         * Chart.js visualizations, and dynamic table rendering.
-         */
-        (() => {
-            // Constants
-            const STORAGE_KEY = 'spendflow_expenses_v1';
-            const CURRENCY_KEY = 'spendflow_currency_v1';
-            const MONTHS = [
-                'January', 'February', 'March', 'April', 'May', 'June',
-                'July', 'August', 'September', 'October', 'November', 'December'
-            ];
-            const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    <!-- Entry Form + Chart -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="bg-white rounded-2xl shadow p-5">
+        <h2 class="text-lg font-semibold mb-4">Add Expense</h2>
+        <form id="expenseForm" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium mb-1">Month</label>
+              <select id="expMonth" class="w-full border rounded-lg px-2 py-2 text-sm"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Year</label>
+              <input id="expYear" type="number" value="2026" class="w-full border rounded-lg px-2 py-2 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">Category</label>
+            <select id="expCategory" class="w-full border rounded-lg px-2 py-2 text-sm">
+              <option>Groceries</option>
+              <option>Rent / Housing</option>
+              <option>Bills &amp; Utilities</option>
+              <option>Transport / Fuel</option>
+              <option>Education</option>
+              <option>Health</option>
+              <option>Shopping</option>
+              <option>Entertainment</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">Amount (₹)</label>
+            <input id="expAmount" type="number" min="1" step="0.01" required placeholder="e.g. 1500"
+              class="w-full border rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">Note (optional)</label>
+            <input id="expNote" type="text" placeholder="e.g. Electricity bill"
+              class="w-full border rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 rounded-lg text-sm">
+            Save Expense
+          </button>
+        </form>
+      </div>
 
-            const CATEGORY_COLORS = {
-                'Housing': '#4f46e5',          // Indigo
-                'Food & Groceries': '#10b981', // Emerald
-                'Transportation': '#f59e0b',   // Amber
-                'Utilities': '#06b6d4',        // Cyan
-                'Entertainment': '#8b5cf6',    // Violet
-                'Healthcare': '#f43f5e',       // Rose
-                'Shopping': '#ec4899',         // Pink
-                'Other': '#64748b'             // Slate
-            };
+      <div class="bg-white rounded-2xl shadow p-5 lg:col-span-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 class="text-lg font-semibold">Yearly Expense Graph</h2>
+          <div class="flex gap-2 items-center">
+            <select id="filterYear" class="border rounded-lg px-2 py-1 text-sm"></select>
+            <select id="chartType" class="border rounded-lg px-2 py-1 text-sm">
+              <option value="bar">Bar Chart</option>
+              <option value="line">Line Chart</option>
+              <option value="doughnut">Category Chart</option>
+            </select>
+          </div>
+        </div>
+        <div class="h-72">
+          <canvas id="expenseChart"></canvas>
+        </div>
+      </div>
+    </div>
 
-            const CATEGORY_BADGES = {
-                'Housing': 'bg-indigo-50 text-indigo-700 border-indigo-100',
-                'Food & Groceries': 'bg-emerald-50 text-emerald-700 border-emerald-100',
-                'Transportation': 'bg-amber-50 text-amber-700 border-amber-100',
-                'Utilities': 'bg-cyan-50 text-cyan-700 border-cyan-100',
-                'Entertainment': 'bg-violet-50 text-violet-700 border-violet-100',
-                'Healthcare': 'bg-rose-50 text-rose-700 border-rose-100',
-                'Shopping': 'bg-pink-50 text-pink-700 border-pink-100',
-                'Other': 'bg-slate-100 text-slate-700 border-slate-200'
-            };
+    <!-- Expense Table -->
+    <div class="bg-white rounded-2xl shadow p-5">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-lg font-semibold">Expense History</h2>
+        <button id="clearAllBtn" class="text-xs text-red-600 hover:underline">Clear My Data</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left border-collapse">
+          <thead>
+            <tr class="border-b text-slate-500">
+              <th class="py-2 px-2">Month / Year</th>
+              <th class="py-2 px-2">Category</th>
+              <th class="py-2 px-2">Note</th>
+              <th class="py-2 px-2 text-right">Amount</th>
+              <th class="py-2 px-2 text-center">Action</th>
+            </tr>
+          </thead>
+          <tbody id="expenseTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 
-            // Application State
-            let expenses = [];
-            let currentYear = new Date().getFullYear(); // e.g., 2026
-            let selectedViewYear = currentYear;
-            let currency = 'INR'; // 'INR' or 'USD'
-            let chartType = 'bar'; // 'bar' | 'line' | 'doughnut'
-            let expenseChart = null;
-            let toastTimer = null;
+  <script>
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const USERS_KEY = "expense_app_users_v1";
+    const SESSION_KEY = "expense_app_session_v1";
 
-            // DOM References
-            const el = {
-                form: document.getElementById('expenseForm'),
-                monthInput: document.getElementById('monthInput'),
-                yearInput: document.getElementById('yearInput'),
-                categoryInput: document.getElementById('categoryInput'),
-                amountInput: document.getElementById('amountInput'),
-                descriptionInput: document.getElementById('descriptionInput'),
-                formCurrencySymbol: document.getElementById('formCurrencySymbol'),
-                currINR: document.getElementById('currINR'),
-                currUSD: document.getElementById('currUSD'),
-                viewYearSelect: document.getElementById('viewYearSelect'),
-                statTotal: document.getElementById('statTotal'),
-                statYearLabel: document.getElementById('statYearLabel'),
-                statAverage: document.getElementById('statAverage'),
-                statAvgSub: document.getElementById('statAvgSub'),
-                statHighestMonth: document.getElementById('statHighestMonth'),
-                statHighestAmount: document.getElementById('statHighestAmount'),
-                statCount: document.getElementById('statCount'),
-                chartTitle: document.getElementById('chartTitle'),
-                chartSubtitle: document.getElementById('chartSubtitle'),
-                chartCanvas: document.getElementById('expenseChart'),
-                chartEmptyState: document.getElementById('chartEmptyState'),
-                chartToggleBtns: document.querySelectorAll('.chart-toggle-btn'),
-                filterMonth: document.getElementById('filterMonth'),
-                filterCategory: document.getElementById('filterCategory'),
-                tableBody: document.getElementById('expenseTableBody'),
-                tableEmptyState: document.getElementById('tableEmptyState'),
-                loadSampleBtn: document.getElementById('loadSampleBtn'),
-                clearAllBtn: document.getElementById('clearAllBtn'),
-                confirmModal: document.getElementById('confirmModal'),
-                cancelClearBtn: document.getElementById('cancelClearBtn'),
-                confirmClearBtn: document.getElementById('confirmClearBtn'),
-                toast: document.getElementById('toast'),
-                toastMessage: document.getElementById('toastMessage')
-            };
+    let isSignUp = false;
+    let currentUser = null;
+    let expenses = [];
+    let chartInstance = null;
 
-            /**
-             * Format numeric value with selected currency symbol
-             */
-            function formatMoney(amount) {
-                const symbol = currency === 'INR' ? '₹' : '$';
-                const locale = currency === 'INR' ? 'en-IN' : 'en-US';
-                return symbol + Number(amount).toLocaleString(locale, {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                });
-            }
+    // Populate month dropdown
+    const expMonth = document.getElementById("expMonth");
+    MONTHS.forEach((m, i) => {
+      const opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = m;
+      expMonth.appendChild(opt);
+    });
+    expMonth.value = new Date().getMonth();
 
-            /**
-             * Show a non-blocking toast notification
-             */
-            function showToast(msg) {
-                el.toastMessage.textContent = msg;
-                el.toast.classList.remove('translate-y-20', 'opacity-0');
-                clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => {
-                    el.toast.classList.add('translate-y-20', 'opacity-0');
-                }, 2600);
-            }
+    function getUsers() {
+      return JSON.parse(localStorage.getItem(USERS_KEY) || "{}");
+    }
 
-            /**
-             * Load persisted data from localStorage
-             */
-            function loadFromStorage() {
-                try {
-                    const savedExpenses = localStorage.getItem(STORAGE_KEY);
-                    if (savedExpenses) {
-                        expenses = JSON.parse(savedExpenses);
-                    }
-                    const savedCurrency = localStorage.getItem(CURRENCY_KEY);
-                    if (savedCurrency === 'USD' || savedCurrency === 'INR') {
-                        currency = savedCurrency;
-                    }
-                } catch (err) {
-                    console.error('Failed to load from localStorage:', err);
-                    expenses = [];
-                }
-            }
+    function saveUsers(users) {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    }
 
-            /**
-             * Save current expenses array to localStorage
-             */
-            function saveToStorage() {
-                try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
-                    localStorage.setItem(CURRENCY_KEY, currency);
-                } catch (err) {
-                    console.error('Failed to save to localStorage:', err);
-                }
-            }
+    function userStorageKey(username) {
+      return "expense_data_" + username.toLowerCase();
+    }
 
-            /**
-             * Escape HTML to prevent XSS in description column
-             */
-            function escapeHTML(str) {
-                const div = document.createElement('div');
-                div.textContent = str;
-                return div.innerHTML;
-            }
+    function loadUserExpenses(username) {
+      expenses = JSON.parse(localStorage.getItem(userStorageKey(username)) || "[]");
+    }
 
-            /**
-             * Update currency UI toggle buttons and input symbol
-             */
-            function updateCurrencyUI() {
-                if (currency === 'INR') {
-                    el.currINR.className = 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all bg-white text-indigo-600 shadow-sm cursor-pointer';
-                    el.currUSD.className = 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900 cursor-pointer';
-                    el.formCurrencySymbol.textContent = '₹';
-                } else {
-                    el.currUSD.className = 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all bg-white text-indigo-600 shadow-sm cursor-pointer';
-                    el.currINR.className = 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900 cursor-pointer';
-                    el.formCurrencySymbol.textContent = '$';
-                }
-            }
+    function saveUserExpenses() {
+      if (!currentUser) return;
+      localStorage.setItem(userStorageKey(currentUser), JSON.stringify(expenses));
+    }
 
-            /**
-             * Populate Year Dropdown based on current year + years in data
-             */
-            function populateYearDropdown() {
-                const yearsSet = new Set([currentYear, selectedViewYear]);
-                expenses.forEach(item => yearsSet.add(Number(item.year)));
-                const sortedYears = Array.from(yearsSet).sort((a, b) => b - a);
+    function showError(msg) {
+      const el = document.getElementById("authError");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
 
-                el.viewYearSelect.innerHTML = sortedYears
-                    .map(yr => `<option value="${yr}" ${yr === selectedViewYear ? 'selected' : ''}>Year ${yr}</option>`)
-                    .join('');
-            }
+    function clearError() {
+      document.getElementById("authError").classList.add("hidden");
+    }
 
-            /**
-             * Get expenses filtered by currently selected view year
-             */
-            function getYearExpenses() {
-                return expenses.filter(item => Number(item.year) === Number(selectedViewYear));
-            }
+    function toggleAuthMode() {
+      isSignUp = !isSignUp;
+      clearError();
+      document.getElementById("authSubmitBtn").textContent = isSignUp ? "Create Account" : "Log In";
+      document.getElementById("authToggleText").textContent = isSignUp ? "Already have an account?" : "New here?";
+      document.getElementById("authToggleBtn").textContent = isSignUp ? "Log In" : "Create Account";
+      document.getElementById("authSubtitle").textContent = isSignUp
+        ? "Choose a Login ID & Password to protect your expenses"
+        : "Log in with your ID & Password to access your data";
+    }
 
-            /**
-             * Update Summary Dashboard Cards
-             */
-            function updateDashboard(yearExpenses) {
-                const monthlyTotals = new Array(12).fill(0);
-                let total = 0;
+    document.getElementById("authToggleBtn").addEventListener("click", toggleAuthMode);
 
-                yearExpenses.forEach(item => {
-                    const m = Number(item.month);
-                    const amt = Number(item.amount);
-                    monthlyTotals[m] += amt;
-                    total += amt;
-                });
+    document.getElementById("authForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      clearError();
+      const username = document.getElementById("authUser").value.trim();
+      const password = document.getElementById("authPass").value;
+      if (!username || !password) return showError("Please enter both Login ID and Password.");
 
-                const activeMonthsCount = monthlyTotals.filter(val => val > 0).length;
-                const avg = activeMonthsCount > 0 ? total / activeMonthsCount : 0;
+      const users = getUsers();
+      const key = username.toLowerCase();
 
-                let maxVal = 0;
-                let maxMonthIdx = -1;
-                monthlyTotals.forEach((val, idx) => {
-                    if (val > maxVal) {
-                        maxVal = val;
-                        maxMonthIdx = idx;
-                    }
-                });
+      if (isSignUp) {
+        if (users[key]) return showError("That Login ID already exists. Please log in instead.");
+        users[key] = { displayName: username, passwordHash: btoa(password) };
+        saveUsers(users);
+        loginAs(username);
+      } else {
+        if (!users[key]) return showError("Account not found. Click 'Create Account' first.");
+        if (users[key].passwordHash !== btoa(password)) return showError("Incorrect password.");
+        loginAs(users[key].displayName);
+      }
+    });
 
-                el.statTotal.textContent = formatMoney(total);
-                el.statYearLabel.textContent = `For year ${selectedViewYear}`;
-                el.statAverage.textContent = formatMoney(avg);
-                el.statAvgSub.textContent = activeMonthsCount > 0
-                    ? `Across ${activeMonthsCount} active month${activeMonthsCount > 1 ? 's' : ''}`
-                    : 'Across active months';
+    function loginAs(username) {
+      currentUser = username;
+      localStorage.setItem(SESSION_KEY, username);
+      loadUserExpenses(username);
+      document.getElementById("currentUserLabel").textContent = username;
+      document.getElementById("authScreen").classList.add("hidden");
+      document.getElementById("appScreen").classList.remove("hidden");
+      document.getElementById("authForm").reset();
+      renderAll();
+    }
 
-                if (maxMonthIdx !== -1 && maxVal > 0) {
-                    el.statHighestMonth.textContent = MONTHS[maxMonthIdx];
-                    el.statHighestAmount.textContent = formatMoney(maxVal);
-                } else {
-                    el.statHighestMonth.textContent = '—';
-                    el.statHighestAmount.textContent = 'No data yet';
-                }
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      currentUser = null;
+      localStorage.removeItem(SESSION_KEY);
+      document.getElementById("appScreen").classList.add("hidden");
+      document.getElementById("authScreen").classList.remove("hidden");
+    });
 
-                el.statCount.textContent = yearExpenses.length.toString();
-            }
+    document.getElementById("expenseForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const entry = {
+        id: Date.now(),
+        month: parseInt(document.getElementById("expMonth").value, 10),
+        year: parseInt(document.getElementById("expYear").value, 10) || 2026,
+        category: document.getElementById("expCategory").value,
+        amount: parseFloat(document.getElementById("expAmount").value),
+        note: document.getElementById("expNote").value.trim()
+      };
+      if (isNaN(entry.amount) || entry.amount <= 0) return;
+      expenses.push(entry);
+      saveUserExpenses();
+      document.getElementById("expAmount").value = "";
+      document.getElementById("expNote").value = "";
+      renderAll();
+    });
 
-            /**
-             * Render or update the Chart.js visualization
-             */
-            function renderChart(yearExpenses) {
-                if (yearExpenses.length === 0) {
-                    el.chartEmptyState.classList.remove('hidden');
-                } else {
-                    el.chartEmptyState.classList.add('hidden');
-                }
+    function deleteExpense(id) {
+      expenses = expenses.filter(item => item.id !== id);
+      saveUserExpenses();
+      renderAll();
+    }
 
-                if (expenseChart) {
-                    expenseChart.destroy();
-                }
+    document.getElementById("clearAllBtn").addEventListener("click", () => {
+      if (confirm("Delete all expenses for " + currentUser + "?")) {
+        expenses = [];
+        saveUserExpenses();
+        renderAll();
+      }
+    });
 
-                const ctx = el.chartCanvas.getContext('2d');
+    // Export Backup
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify({ user: currentUser, expenses }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = currentUser + "_expenses_backup.json";
+      a.click();
+    });
 
-                if (chartType === 'doughnut') {
-                    // Category Breakdown Chart
-                    el.chartTitle.textContent = `Category Breakdown (${selectedViewYear})`;
-                    el.chartSubtitle.textContent = 'Share of yearly expenses by category';
+    // Import Backup
+    document.getElementById("importInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data.expenses)) {
+            expenses = data.expenses;
+            saveUserExpenses();
+            renderAll();
+            alert("Backup restored successfully!");
+          } else {
+            alert("Invalid backup file.");
+          }
+        } catch {
+          alert("Could not read backup file.");
+        }
+      };
+      reader.readAsText(file);
+    });
 
-                    const categoryMap = {};
-                    yearExpenses.forEach(item => {
-                        categoryMap[item.category] = (categoryMap[item.category] || 0) + Number(item.amount);
-                    });
+    document.getElementById("filterYear").addEventListener("change", renderAll);
+    document.getElementById("chartType").addEventListener("change", renderChart);
 
-                    const labels = Object.keys(categoryMap);
-                    const data = Object.values(categoryMap);
-                    const bgColors = labels.map(cat => CATEGORY_COLORS[cat] || '#64748b');
+    function renderYearDropdown() {
+      const sel = document.getElementById("filterYear");
+      const currentVal = sel.value;
+      const years = [...new Set([2026, ...expenses.map(e => e.year)])].sort((a, b) => b - a);
+      sel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join("");
+      if (years.includes(Number(currentVal))) sel.value = currentVal;
+    }
 
-                    expenseChart = new Chart(ctx, {
-                        type: 'doughnut',
-                        data: {
-                            labels,
-                            datasets: [{
-                                data,
-                                backgroundColor: bgColors,
-                                borderWidth: 2,
-                                borderColor: '#ffffff',
-                                hoverOffset: 8
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            cutout: '62%',
-                            plugins: {
-                                legend: {
-                                    position: 'bottom',
-                                    labels: {
-                                        padding: 16,
-                                        usePointStyle: true,
-                                        font: { family: 'Inter', size: 12 }
-                                    }
-                                },
-                                tooltip: {
-                                    backgroundColor: '#0f172a',
-                                    padding: 12,
-                                    cornerRadius: 10,
-                                    callbacks: {
-                                        label: function(context) {
-                                            const value = context.raw || 0;
-                                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                                            const pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-                                            return ` ${context.label}: ${formatMoney(value)} (${pct}%)`;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    });
-                } else {
-                    // Bar or Line Monthly Chart
-                    el.chartTitle.textContent = `Yearly Expense Overview (${selectedViewYear})`;
-                    el.chartSubtitle.textContent = 'Total spending grouped by month';
+    function getFiltered() {
+      const year = parseInt(document.getElementById("filterYear").value, 10) || 2026;
+      return expenses.filter(e => e.year === year);
+    }
 
-                    const monthlyTotals = new Array(12).fill(0);
-                    yearExpenses.forEach(item => {
-                        monthlyTotals[Number(item.month)] += Number(item.amount);
-                    });
+    function renderAll() {
+      renderYearDropdown();
+      const filtered = getFiltered();
+      const monthlyTotals = Array(12).fill(0);
+      filtered.forEach(e => monthlyTotals[e.month] += e.amount);
 
-                    const isLine = chartType === 'line';
+      const total = monthlyTotals.reduce((a, b) => a + b, 0);
+      const activeMonths = monthlyTotals.filter(v => v > 0).length || 1;
+      const maxVal = Math.max(...monthlyTotals);
+      const maxIdx = monthlyTotals.indexOf(maxVal);
 
-                    expenseChart = new Chart(ctx, {
-                        type: chartType,
-                        data: {
-                            labels: MONTHS_SHORT,
-                            datasets: [{
-                                label: `Expenses (${selectedViewYear})`,
-                                data: monthlyTotals,
-                                backgroundColor: isLine ? 'rgba(79, 70, 229, 0.14)' : 'rgba(79, 70, 229, 0.85)',
-                                hoverBackgroundColor: 'rgba(67, 56, 202, 1)',
-                                borderColor: '#4f46e5',
-                                borderWidth: isLine ? 3 : 0,
-                                borderRadius: isLine ? 0 : 8,
-                                tension: 0.35,
-                                fill: isLine,
-                                pointBackgroundColor: '#ffffff',
-                                pointBorderColor: '#4f46e5',
-                                pointBorderWidth: 2.5,
-                                pointRadius: 4,
-                                pointHoverRadius: 6
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            animation: {
-                                duration: 600,
-                                easing: 'easeOutQuart'
-                            },
-                            plugins: {
-                                legend: { display: false },
-                                tooltip: {
-                                    backgroundColor: '#0f172a',
-                                    padding: 12,
-                                    cornerRadius: 10,
-                                    displayColors: false,
-                                    callbacks: {
-                                        title: (items) => MONTHS[items[0].dataIndex] + ' ' + selectedViewYear,
-                                        label: (context) => `Total: ${formatMoney(context.raw)}`
-                                    }
-                                }
-                            },
-                            scales: {
-                                x: {
-                                    grid: { display: false },
-                                    ticks: { font: { family: 'Inter', size: 12 }, color: '#64748b' }
-                                },
-                                y: {
-                                    beginAtZero: true,
-                                    grid: { color: '#f1f5f9' },
-                                    border: { display: false },
-                                    ticks: {
-                                        font: { family: 'Inter', size: 11 },
-                                        color: '#64748b',
-                                        callback: function(value) {
-                                            const symbol = currency === 'INR' ? '₹' : '$';
-                                            if (value >= 1000) {
-                                                return symbol + (value / 1000).toFixed(value % 1000 === 0 ? 0 : 1) + 'k';
-                                            }
-                                            return symbol + value;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    });
-                }
-            }
+      document.getElementById("totalYearly").textContent = "₹" + total.toLocaleString("en-IN");
+      document.getElementById("avgMonthly").textContent = "₹" + Math.round(total / activeMonths).toLocaleString("en-IN");
+      document.getElementById("highestMonth").textContent = maxVal > 0 ? MONTHS[maxIdx] : "—";
+      document.getElementById("totalEntries").textContent = filtered.length;
 
-            /**
-             * Render Expense History Table with Month & Category filters
-             */
-            function renderTable(yearExpenses) {
-                const mFilter = el.filterMonth.value;
-                const cFilter = el.filterCategory.value;
+      const tbody = document.getElementById("expenseTableBody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">No expenses yet for this year.</td></tr>`;
+      } else {
+        tbody.innerHTML = [...filtered].reverse().map(e => `
+          <tr class="border-b hover:bg-slate-50">
+            <td class="py-2 px-2">${MONTHS[e.month]} ${e.year}</td>
+            <td class="py-2 px-2">${e.category}</td>
+            <td class="py-2 px-2 text-slate-500">${e.note || "—"}</td>
+            <td class="py-2 px-2 text-right font-medium">₹${e.amount.toLocaleString("en-IN")}</td>
+            <td class="py-2 px-2 text-center">
+              <button onclick="deleteExpense(${e.id})" class="text-rose-600 hover:underline text-xs">Delete</button>
+            </td>
+          </tr>
+        `).join("");
+      }
 
-                const filtered = yearExpenses
-                    .filter(item => mFilter === 'all' || String(item.month) === mFilter)
-                    .filter(item => cFilter === 'all' || item.category === cFilter)
-                    .sort((a, b) => b.month - a.month || b.id - a.id);
+      renderChart();
+    }
 
-                if (filtered.length === 0) {
-                    el.tableBody.innerHTML = '';
-                    el.tableEmptyState.classList.remove('hidden');
-                    return;
-                }
+    function renderChart() {
+      const ctx = document.getElementById("expenseChart").getContext("2d");
+      const type = document.getElementById("chartType").value;
+      const filtered = getFiltered();
 
-                el.tableEmptyState.classList.add('hidden');
-                el.tableBody.innerHTML = filtered.map(item => {
-                    const badgeClass = CATEGORY_BADGES[item.category] || CATEGORY_BADGES['Other'];
-                    const desc = item.description ? escapeHTML(item.description) : '<span class="text-slate-400 italic">—</span>';
-                    return `
-                        <tr class="hover:bg-slate-50/80 transition-colors">
-                            <td class="py-3.5 px-6 font-medium text-slate-900 whitespace-nowrap">${MONTHS[item.month]}</td>
-                            <td class="py-3.5 px-6 whitespace-nowrap">
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeClass}">
-                                    ${escapeHTML(item.category)}
-                                </span>
-                            </td>
-                            <td class="py-3.5 px-6 text-slate-600 max-w-xs truncate">${desc}</td>
-                            <td class="py-3.5 px-6 text-right font-semibold text-slate-900 whitespace-nowrap">${formatMoney(item.amount)}</td>
-                            <td class="py-3.5 px-6 text-center whitespace-nowrap">
-                                <button data-delete-id="${item.id}" type="button" class="delete-btn inline-flex items-center justify-center p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer" title="Delete entry" aria-label="Delete entry">
-                                    <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                                    </svg>
-                                </button>
-                            </td>
-                        </tr>
-                    `;
-                }).join('');
-            }
+      if (chartInstance) chartInstance.destroy();
 
-            /**
-             * Master refresh function
-             */
-            function renderAll() {
-                populateYearDropdown();
-                updateCurrencyUI();
-                const yearExpenses = getYearExpenses();
-                updateDashboard(yearExpenses);
-                renderChart(yearExpenses);
-                renderTable(yearExpenses);
-            }
+      if (type === "doughnut") {
+        const catTotals = {};
+        filtered.forEach(e => catTotals[e.category] = (catTotals[e.category] || 0) + e.amount);
+        chartInstance = new Chart(ctx, {
+          type: "doughnut",
+          data: {
+            labels: Object.keys(catTotals),
+            datasets: [{
+              data: Object.values(catTotals),
+              backgroundColor: ["#4f46e5", "#10b981", "#f59e0b", "#ef4444", "#06b6d4", "#8b5cf6", "#ec4899", "#64748b", "#84cc16"]
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      } else {
+        const monthlyTotals = Array(12).fill(0);
+        filtered.forEach(e => monthlyTotals[e.month] += e.amount);
+        chartInstance = new Chart(ctx, {
+          type,
+          data: {
+            labels: MONTHS,
+            datasets: [{
+              label: "Monthly Expense (₹)",
+              data: monthlyTotals,
+              backgroundColor: "rgba(79, 70, 229, 0.7)",
+              borderColor: "#4f46e5",
+              borderWidth: 2,
+              tension: 0.3,
+              fill: type === "line"
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+        });
+      }
+    }
 
-            /**
-             * Add a realistic set of sample data for the current year
-             */
-            function loadSampleData() {
-                const yr = selectedViewYear;
-                const sample = [
-                    { month: 0, category: 'Housing', amount: 18000, description: 'Monthly apartment rent' },
-                    { month: 0, category: 'Food & Groceries', amount: 6400, description: 'Supermarket & veggies' },
-                    { month: 0, category: 'Utilities', amount: 2100, description: 'Electricity & Wi-Fi' },
-                    { month: 1, category: 'Housing', amount: 18000, description: 'Monthly apartment rent' },
-                    { month: 1, category: 'Transportation', amount: 3200, description: 'Fuel & metro card' },
-                    { month: 1, category: 'Entertainment', amount: 1850, description: 'Movies & dining out' },
-                    { month: 2, category: 'Housing', amount: 18000, description: 'Monthly apartment rent' },
-                    { month: 2, category: 'Food & Groceries', amount: 7100, description: 'Monthly groceries' },
-                    { month: 2, category: 'Healthcare', amount: 2500, description: 'Dental checkup' },
-                    { month: 3, category: 'Housing', amount: 18000, description: 'Monthly apartment rent' },
-                    { month: 3, category: 'Utilities', amount: 3400, description: 'AC electricity bill' },
-                    { month: 3, category: 'Shopping', amount: 4200, description: 'Summer clothing' },
-                    { month: 4, category: 'Housing', amount: 18000, description: 'Monthly apartment rent' },
-                    { month: 4, category: 'Food & Groceries', amount: 6800, description: 'Groceries & dairy' },
-                    { month: 4, category: 'Transportation', amount: 2900, description: 'Cab rides & fuel' },
-                    { month: 5, category: 'Housing', amount: 18000, description: 'Monthly apartment rent' },
-                    { month: 5, category: 'Entertainment', amount: 4500, description: 'Weekend trip' },
-                    { month: 6, category: 'Housing', amount: 18000, description: 'Monthly apartment rent' },
-                    { month: 6, category: 'Food & Groceries', amount: 7300, description: 'Groceries' },
-                    { month: 7, category: 'Housing', amount: 18000, description: 'Monthly apartment rent' },
-                    { month: 7, category: 'Shopping', amount: 5600, description: 'Festive shopping' },
-                    { month: 8, category: 'Housing', amount: 18000, description: 'Monthly apartment rent' },
-                    { month: 8, category: 'Utilities', amount: 2400, description: 'Electricity & gas' },
-                    { month: 9, category: 'Housing', amount: 18000, description: 'Monthly apartment rent' },
-                    { month: 9, category: 'Shopping', amount: 8900, description: 'Festival gifts & decor' },
-                    { month: 9, category: 'Entertainment', amount: 3100, description: 'Family dinner' },
-                    { month: 10, category: 'Housing', amount: 18000, description: 'Monthly apartment rent' },
-                    { month: 10, category: 'Food & Groceries', amount: 6900, description: 'Groceries' },
-                    { month: 11, category: 'Housing', amount: 18000, description: 'Monthly apartment rent' },
-                    { month: 11, category: 'Other', amount: 5200, description: 'Year-end celebration' }
-                ];
-
-                const now = Date.now();
-                const newItems = sample.map((s, idx) => ({
-                    id: now + idx,
-                    year: yr,
-                    month: s.month,
-                    category: s.category,
-                    amount: currency === 'USD' ? Number((s.amount / 80).toFixed(2)) : s.amount,
-                    description: s.description
-                }));
-
-                expenses = [...expenses, ...newItems];
-                saveToStorage();
-                renderAll();
-                showToast(`Loaded ${newItems.length} sample expenses for ${yr}!`);
-            }
-
-            /**
-             * Event Listeners Setup
-             */
-            function bindEvents() {
-                // Add Expense Form Submit
-                el.form.addEventListener('submit', (e) => {
-                    e.preventDefault();
-                    const month = Number(el.monthInput.value);
-                    const year = Number(el.yearInput.value);
-                    const category = el.categoryInput.value;
-                    const amount = parseFloat(el.amountInput.value);
-                    const description = el.descriptionInput.value.trim();
-
-                    if (isNaN(amount) || amount <= 0) {
-                        showToast('Please enter a valid positive amount.');
-                        return;
-                    }
-
-                    const newExpense = {
-                        id: Date.now(),
-                        month,
-                        year,
-                        category,
-                        amount,
-                        description
-                    };
-
-                    expenses.push(newExpense);
-                    selectedViewYear = year; // Jump to year of newly added entry
-                    saveToStorage();
-                    renderAll();
-
-                    // Reset amount & description for rapid entry
-                    el.amountInput.value = '';
-                    el.descriptionInput.value = '';
-                    el.amountInput.focus();
-                    showToast(`Added ${formatMoney(amount)} to ${MONTHS[month]} ${year}`);
-                });
-
-                // Currency Toggles
-                el.currINR.addEventListener('click', () => {
-                    currency = 'INR';
-                    saveToStorage();
-                    renderAll();
-                });
-
-                el.currUSD.addEventListener('click', () => {
-                    currency = 'USD';
-                    saveToStorage();
-                    renderAll();
-                });
-
-                // Year View Selector
-                el.viewYearSelect.addEventListener('change', (e) => {
-                    selectedViewYear = Number(e.target.value);
-                    renderAll();
-                });
-
-                // Chart Type Toggle Buttons
-                el.chartToggleBtns.forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        chartType = btn.dataset.chart;
-                        el.chartToggleBtns.forEach(b => {
-                            b.className = 'chart-toggle-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900 cursor-pointer';
-                        });
-                        btn.className = 'chart-toggle-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-white text-indigo-600 shadow-sm cursor-pointer';
-                        renderChart(getYearExpenses());
-                    });
-                });
-
-                // Table Filters
-                el.filterMonth.addEventListener('change', () => renderTable(getYearExpenses()));
-                el.filterCategory.addEventListener('change', () => renderTable(getYearExpenses()));
-
-                // Event Delegation for Delete Buttons in Table
-                el.tableBody.addEventListener('click', (e) => {
-                    const btn = e.target.closest('.delete-btn');
-                    if (!btn) return;
-                    const idToDelete = Number(btn.dataset.deleteId);
-                    expenses = expenses.filter(item => item.id !== idToDelete);
-                    saveToStorage();
-                    renderAll();
-                    showToast('Expense entry removed.');
-                });
-
-                // Load Sample Data Button
-                el.loadSampleBtn.addEventListener('click', loadSampleData);
-
-                // Clear All Modal Flow
-                el.clearAllBtn.addEventListener('click', () => {
-                    if (expenses.length === 0) {
-                        showToast('No expenses to clear.');
-                        return;
-                    }
-                    el.confirmModal.classList.remove('hidden');
-                });
-
-                el.cancelClearBtn.addEventListener('click', () => {
-                    el.confirmModal.classList.add('hidden');
-                });
-
-                el.confirmClearBtn.addEventListener('click', () => {
-                    expenses = [];
-                    saveToStorage();
-                    el.confirmModal.classList.add('hidden');
-                    renderAll();
-                    showToast('All expenses cleared.');
-                });
-            }
-
-            // Initialize Application
-            function init() {
-                loadFromStorage();
-                // Default form month/year to current date
-                el.monthInput.value = String(new Date().getMonth());
-                el.yearInput.value = String(currentYear);
-                bindEvents();
-                renderAll();
-            }
-
-            document.addEventListener('DOMContentLoaded', init);
-        })();
-    </script>
+    // Auto-login if session exists
+    const savedSession = localStorage.getItem(SESSION_KEY);
+    if (savedSession) {
+      loginAs(savedSession);
+    }
+  </script>
 </body>
 </html>
