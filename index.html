@@ -9,42 +9,86 @@
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen">
 
-  <!-- AUTH SCREEN (LOGIN / SIGN UP / FORGOT PASSWORD) -->
+  <!-- AUTH SCREEN (EMAIL + PASSWORD / FORGOT PASSWORD / PHONE OTP) -->
   <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-8">
-      <h1 class="text-2xl font-bold text-center text-indigo-700 mb-1">
+      <h1 class="text-2xl font-bold text-center text-indigo-700 mb-5">
         Expense Tracker <span class="text-xs font-normal text-slate-500">by Naitik Jain</span>
+      </h1>
+
+      <!-- Method Tabs -->
+      <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl mb-5 text-sm font-medium">
+        <button id="tabEmailBtn" type="button" class="bg-white text-indigo-700 rounded-lg py-2 shadow-sm">
+          Email &amp; Password
+        </button>
+        <button id="tabPhoneBtn" type="button" class="text-slate-600 rounded-lg py-2">
+          Mobile OTP
+        </button>
+      </div>
 
       <div id="authError" class="hidden bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-3 mb-4"></div>
 
-      <form id="authForm" class="space-y-4">
-        <div>
-          <label class="block text-sm font-medium mb-1">Email Address</label>
-          <input id="authEmail" type="email" required placeholder="e.g. name@gmail.com"
-            class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-        <div>
-          <label class="block text-sm font-medium mb-1">Password</label>
-          <input id="authPass" type="password" required minlength="6" placeholder="Minimum 6 characters"
-            class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-        <div class="text-right">
-          <button id="forgotPassBtn" type="button" class="text-xs text-indigo-600 hover:underline">
-            Forgot Password?
+      <!-- EMAIL FORM -->
+      <div id="emailAuthPanel">
+        <form id="authForm" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium mb-1">Email Address</label>
+            <input id="authEmail" type="email" required placeholder="e.g. name@gmail.com"
+              class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Password</label>
+            <input id="authPass" type="password" required minlength="6" placeholder="Minimum 6 characters"
+              class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="text-right">
+            <button id="forgotPassBtn" type="button" class="text-xs text-indigo-600 hover:underline">
+              Forgot Password?
+            </button>
+          </div>
+          <button id="authSubmitBtn" type="submit"
+            class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg transition">
+            Log In
+          </button>
+        </form>
+
+        <div class="text-center mt-5 text-sm text-slate-600">
+          <span id="authToggleText">New here?</span>
+          <button id="authToggleBtn" type="button" class="text-indigo-600 font-semibold hover:underline ml-1">
+            Create Account
           </button>
         </div>
-        <button id="authSubmitBtn" type="submit"
-          class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg transition">
-          Log In
-        </button>
-      </form>
-
-      <div class="text-center mt-5 text-sm text-slate-600">
-        <span id="authToggleText">New here?</span>
-        <button id="authToggleBtn" type="button" class="text-indigo-600 font-semibold hover:underline ml-1">
-          Create Account
-        </button>
       </div>
+
+      <!-- PHONE OTP FORM -->
+      <div id="phoneAuthPanel" class="hidden space-y-4">
+        <div>
+          <label class="block text-sm font-medium mb-1">Mobile Number (with country code)</label>
+          <input id="phoneNumber" type="tel" placeholder="+919876543210"
+            class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div id="recaptcha-container" class="flex justify-center"></div>
+        <button id="sendOtpBtn" type="button"
+          class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg transition">
+          Send OTP
+        </button>
+
+        <div id="otpVerifyBox" class="hidden space-y-3 pt-2 border-t">
+          <div>
+            <label class="block text-sm font-medium mb-1">6-Digit OTP</label>
+            <input id="otpCode" type="text" inputmode="numeric" maxlength="6" placeholder="Enter OTP"
+              class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <button id="verifyOtpBtn" type="button"
+            class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg transition">
+            Verify &amp; Log In
+          </button>
+        </div>
+        <p class="text-xs text-slate-400 text-center">
+          Note: Firebase Phone Auth requires the Blaze billing plan and SMS rates apply.
+        </p>
+      </div>
+
       <p class="text-xs text-center text-slate-400 mt-4">
         Synced securely with Firebase Cloud across your computers &amp; phone.
       </p>
@@ -191,6 +235,8 @@
       createUserWithEmailAndPassword,
       signInWithEmailAndPassword,
       sendPasswordResetEmail,
+      RecaptchaVerifier,
+      signInWithPhoneNumber,
       signOut,
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
@@ -222,8 +268,8 @@
     let currentUser = null;
     let expenses = [];
     let chartInstance = null;
+    let confirmationResult = null;
 
-    // Populate month dropdown
     const expMonth = document.getElementById("expMonth");
     MONTHS.forEach((m, i) => {
       const opt = document.createElement("option");
@@ -250,23 +296,38 @@
       document.getElementById("authError").classList.add("hidden");
     }
 
+    function setAuthTab(mode) {
+      clearError();
+      const isEmail = mode === "email";
+      document.getElementById("emailAuthPanel").classList.toggle("hidden", !isEmail);
+      document.getElementById("phoneAuthPanel").classList.toggle("hidden", isEmail);
+      document.getElementById("tabEmailBtn").className = isEmail
+        ? "bg-white text-indigo-700 rounded-lg py-2 shadow-sm"
+        : "text-slate-600 rounded-lg py-2";
+      document.getElementById("tabPhoneBtn").className = !isEmail
+        ? "bg-white text-indigo-700 rounded-lg py-2 shadow-sm"
+        : "text-slate-600 rounded-lg py-2";
+      if (!isEmail && !window.recaptchaVerifier) {
+        window.recaptchaVerifier = new RecaptchaVerifier(auth, "recaptcha-container", { size: "normal" });
+        window.recaptchaVerifier.render();
+      }
+    }
+
+    document.getElementById("tabEmailBtn").addEventListener("click", () => setAuthTab("email"));
+    document.getElementById("tabPhoneBtn").addEventListener("click", () => setAuthTab("phone"));
+
     document.getElementById("authToggleBtn").addEventListener("click", () => {
       isSignUp = !isSignUp;
       clearError();
       document.getElementById("authSubmitBtn").textContent = isSignUp ? "Create Account" : "Log In";
       document.getElementById("authToggleText").textContent = isSignUp ? "Already have an account?" : "New here?";
       document.getElementById("authToggleBtn").textContent = isSignUp ? "Log In" : "Create Account";
-      document.getElementById("authSubtitle").textContent = isSignUp
-        ? "Create an account to sync expenses across all devices"
-        : "Log in to sync your expenses across all devices";
     });
 
     document.getElementById("forgotPassBtn").addEventListener("click", async () => {
       clearError();
       const email = document.getElementById("authEmail").value.trim();
-      if (!email) {
-        return showError("Enter your email address first, then click Forgot Password.");
-      }
+      if (!email) return showError("Enter your email address first, then click Forgot Password.");
       try {
         await sendPasswordResetEmail(auth, email);
         alert("Password reset email sent! Check your inbox (and Spam/Junk folder).");
@@ -282,7 +343,6 @@
       const password = document.getElementById("authPass").value;
       const btn = document.getElementById("authSubmitBtn");
       btn.disabled = true;
-
       try {
         if (isSignUp) {
           await createUserWithEmailAndPassword(auth, email, password);
@@ -290,6 +350,40 @@
           await signInWithEmailAndPassword(auth, email, password);
         }
         document.getElementById("authForm").reset();
+      } catch (err) {
+        showError(err.message.replace("Firebase: ", ""));
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("sendOtpBtn").addEventListener("click", async () => {
+      clearError();
+      const phone = document.getElementById("phoneNumber").value.trim();
+      if (!phone.startsWith("+")) return showError("Include country code, e.g. +919876543210.");
+      const btn = document.getElementById("sendOtpBtn");
+      btn.disabled = true;
+      try {
+        confirmationResult = await signInWithPhoneNumber(auth, phone, window.recaptchaVerifier);
+        document.getElementById("otpVerifyBox").classList.remove("hidden");
+        showStatus("OTP sent to " + phone);
+      } catch (err) {
+        showError(err.message.replace("Firebase: ", ""));
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("verifyOtpBtn").addEventListener("click", async () => {
+      clearError();
+      const code = document.getElementById("otpCode").value.trim();
+      if (!confirmationResult || !code) return showError("Enter the 6-digit OTP first.");
+      const btn = document.getElementById("verifyOtpBtn");
+      btn.disabled = true;
+      try {
+        await confirmationResult.confirm(code);
+        document.getElementById("otpCode").value = "";
+        document.getElementById("otpVerifyBox").classList.add("hidden");
       } catch (err) {
         showError(err.message.replace("Firebase: ", ""));
       } finally {
@@ -315,7 +409,7 @@
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
       if (user) {
-        document.getElementById("currentUserLabel").textContent = user.email;
+        document.getElementById("currentUserLabel").textContent = user.email || user.phoneNumber || user.uid;
         document.getElementById("authScreen").classList.add("hidden");
         document.getElementById("appScreen").classList.remove("hidden");
         await loadExpensesFromCloud();
@@ -329,7 +423,6 @@
     document.getElementById("expenseForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!currentUser) return;
-
       const entry = {
         month: parseInt(document.getElementById("expMonth").value, 10),
         year: parseInt(document.getElementById("expYear").value, 10) || 2026,
@@ -339,7 +432,6 @@
         createdAt: Date.now()
       };
       if (isNaN(entry.amount) || entry.amount <= 0) return;
-
       const btn = document.getElementById("saveExpBtn");
       btn.disabled = true;
       try {
@@ -381,7 +473,7 @@
 
     document.getElementById("exportBtn").addEventListener("click", () => {
       const clean = expenses.map(({ month, year, category, amount, note }) => ({ month, year, category, amount, note }));
-      const blob = new Blob([JSON.stringify({ user: currentUser.email, expenses: clean }, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ user: currentUser.email || currentUser.phoneNumber, expenses: clean }, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = "expenses_backup.json";
@@ -465,7 +557,6 @@
           </tr>
         `).join("");
       }
-
       renderChart();
     }
 
@@ -473,7 +564,6 @@
       const ctx = document.getElementById("expenseChart").getContext("2d");
       const type = document.getElementById("chartType").value;
       const filtered = getFiltered();
-
       if (chartInstance) chartInstance.destroy();
 
       if (type === "doughnut") {
